@@ -530,6 +530,22 @@
     // Initial run
     loadProgram();
   </script>
-  <script src="/assets/sovereign-upgrade.js" defer></script>
+  
+
+  <script src="/sovereign_tutorial.js"></script>
+  <script>
+    window.addEventListener("DOMContentLoaded", function() {
+      if (window.createSovereignTutorial) {
+        window.createSovereignTutorial({
+          toolId: "ghidra-mcp-bridge",
+          toolName: "GhidraMCP Binary Reverse Engineering Bridge",
+          tagline: "Connect AI agents directly into NSA Ghidra for automated binary disassembly!",
+          accentColor: "#8B5CF6",
+          steps: [{"icon": "\ud83d\udd2c", "title": "What is Reverse Engineering?", "desc": "Decompiles executable programs and malware into assembly and C code to figure out how they work under the hood."}, {"icon": "\ud83e\udd16", "title": "AI Assistant for Ghidra", "desc": "Lets autonomous coding agents search functions, rename variables, and find buffer overflows inside Ghidra."}, {"icon": "\ud83d\udd0c", "title": "Standard MCP Server", "desc": "Exposes Ghidra's headless decompiler directly over the Model Context Protocol."}]
+        });
+      }
+    });
+  </script>
+
 </body>
 </html>
