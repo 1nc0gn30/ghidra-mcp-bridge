@@ -1,10 +1,17 @@
 """Automated unit and integration tests for GhidraMCP Binary Reverse Engineering Bridge."""
 
 import json
+import os
+import sys
 import threading
 import urllib.request
 from http.server import HTTPServer
+from pathlib import Path
 import pytest
+
+ROOT_DIR = Path(__file__).resolve().parent.parent
+if str(ROOT_DIR) not in sys.path:
+    sys.path.insert(0, str(ROOT_DIR))
 
 from server import GhidraMcpHandler, PROGRAMS_DB, MCP_TOOLS
 
