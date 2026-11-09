@@ -3,10 +3,15 @@
 
 Provides real Model Context Protocol (MCP) bridge endpoints and web workstation:
 - GET /health, /api/health
-- GET /api/status (Ghidra headless status & active bridge)
+- GET /api/status (Ghidra headless & binary analysis engines status)
 - GET /api/tools (MCP Tool registry)
-- GET /api/programs (Target binary database)
-- GET /api/decompile?program=<id>&fn=<name>
+- GET /api/programs (Target binary catalog: demo & system binaries)
+- GET /api/inspect?program=<path_or_id>
+- GET /api/methods?program=<path_or_id>&filter=<query>
+- GET /api/decompile?program=<path_or_id>&fn=<name>&engine=<auto|r2|ghidra>
+- GET /api/disassemble?program=<path_or_id>&fn=<name>&syntax=<intel|att>
+- GET /api/strings?program=<path_or_id>&query=<query>&min_len=4
+- GET /api/xrefs?program=<path_or_id>&target=<symbol>
 - POST /api/mcp (JSON-RPC 2.0 MCP protocol bridge)
 - Static asset serving from public/
 Zero external runtime dependencies.
@@ -24,170 +29,13 @@ ROOT_DIR = Path(__file__).resolve().parent
 PUBLIC_DIR = ROOT_DIR / "public"
 START_TIME = time.time()
 
-PROGRAMS_DB = [
-    {
-        "id": "zoth-vault-daemon",
-        "name": "zoth-vault-daemon.elf",
-        "arch": "x86_64",
-        "format": "ELF 64-bit LSB pie executable",
-        "compiler": "rustc 1.82.0 (LLVM 19.1)",
-        "entry_point": "0x00401020",
-        "total_functions": 42,
-        "strings": [
-            "127.0.0.1:8787",
-            "Zoth Vault Ring-0 Custody Daemon online.",
-            "argon2id_kdf_init: memory cost 65536, iterations 3",
-            "ERR_SECRET_KEY_NOT_FOUND",
-            "/var/run/zoth-vault.sock"
-        ],
-        "functions": {
-            "main": {
-                "address": "0x00401020",
-                "size": 148,
-                "disasm": [
-                    "0x00401020:  endbr64",
-                    "0x00401024:  push   rbp",
-                    "0x00401025:  mov    rbp, rsp",
-                    "0x00401028:  sub    rsp, 0x50",
-                    "0x0040102c:  mov    DWORD PTR [rbp-0x44], edi",
-                    "0x0040102f:  mov    QWORD PTR [rbp-0x50], rsi",
-                    "0x00401033:  lea    rdi, [rbp-0x40]",
-                    "0x00401037:  mov    esi, 0x2253",
-                    "0x0040103c:  call   0x00401200 <vault_init>",
-                    "0x00401041:  test   eax, eax",
-                    "0x00401043:  jne    0x00401080",
-                    "0x00401045:  lea    rdi, [rip+0x20e4]  # \"Zoth Vault Ring-0...\"",
-                    "0x0040104c:  call   0x00401310 <log_info>",
-                    "0x00401051:  lea    rdi, [rbp-0x40]",
-                    "0x00401055:  call   0x004014f0 <event_loop_run>",
-                    "0x0040105a:  leave",
-                    "0x0040105b:  ret"
-                ],
-                "pseudocode": """int main(int argc, char **argv) {
-    vault_config_t config;
-    int status = vault_init(&config, 8787);
-    if (status != 0) {
-        log_error("Failed to bind vault enclave on 127.0.0.1:8787");
-        return 1;
-    }
-    argon2id_kdf_init(&config.argon_ctx, 64 * 1024, 3, 4);
-    chacha20_poly1305_seal_init(&config.aead_ctx);
-    log_info("Zoth Vault Ring-0 Custody Daemon online.");
-    return event_loop_run(&config);
-}"""
-            },
-            "argon2id_kdf_derive": {
-                "address": "0x00401340",
-                "size": 256,
-                "disasm": [
-                    "0x00401340:  push   rbp",
-                    "0x00401341:  mov    rbp, rsp",
-                    "0x00401344:  sub    rsp, 0x80",
-                    "0x00401348:  mov    QWORD PTR [rbp-0x78], rdi",
-                    "0x0040134c:  mov    QWORD PTR [rbp-0x80], rsi",
-                    "0x00401350:  call   0x00402100 <argon2_fill_first_blocks>",
-                    "0x00401355:  leave",
-                    "0x00401356:  ret"
-                ],
-                "pseudocode": """uint8_t *argon2id_kdf_derive(const uint8_t *passphrase, size_t pass_len, const uint8_t *salt, size_t salt_len) {
-    argon2_context_t ctx;
-    ctx.m_cost = 65536; // 64 MB
-    ctx.t_cost = 3;     // 3 passes
-    ctx.lanes  = 4;     // 4 parallel threads
-    ctx.flags  = ARGON2_FLAG_CLEAR_PASSWORD | ARGON2_FLAG_CLEAR_SECRET;
-    return argon2_hash(&ctx, passphrase, pass_len, salt, salt_len);
-}"""
-            }
-        }
-    },
-    {
-        "id": "firmware-auth-arm",
-        "name": "firmware_boot.bin",
-        "arch": "ARM Cortex-M4 (Thumb-2)",
-        "format": "Raw Flash Binary / Microcontroller",
-        "compiler": "arm-none-eabi-gcc 13.2.1",
-        "entry_point": "0x08000100",
-        "total_functions": 28,
-        "strings": [
-            "ZOTH-SECURE-BOOT-v2",
-            "SIGNATURE_VERIFIED",
-            "HALT_TAMPER_DETECTED"
-        ],
-        "functions": {
-            "Reset_Handler": {
-                "address": "0x08000100",
-                "size": 96,
-                "disasm": [
-                    "0x08000100:  ldr    r0, =0x20001000",
-                    "0x08000102:  msr    MSP, r0",
-                    "0x08000106:  bl     0x08000300 <SystemInit>",
-                    "0x0800010a:  bl     0x08000520 <verify_flash_signature>",
-                    "0x0800010e:  cbnz   r0, 0x08000118",
-                    "0x08000110:  bl     0x08000600 <enter_sovereign_enclave>",
-                    "0x08000114:  b      0x08000114",
-                    "0x08000118:  bl     0x08000700 <lockdown_tamper>"
-                ],
-                "pseudocode": """void Reset_Handler(void) {
-    __set_MSP(0x20001000);
-    SystemInit();
-    uint32_t auth_status = verify_flash_signature(FLASH_BASE, FLASH_SIZE);
-    if (auth_status == SIGNATURE_OK) {
-        enter_sovereign_enclave();
-    } else {
-        lockdown_tamper();
-    }
-}"""
-            }
-        }
-    }
-]
+if str(ROOT_DIR) not in sys.path:
+    sys.path.insert(0, str(ROOT_DIR))
 
-MCP_TOOLS = [
-    {
-        "name": "list_methods",
-        "description": "Enumerate exported and internal decompiled functions for target binary.",
-        "inputSchema": {
-            "type": "object",
-            "properties": {"program_id": {"type": "string"}},
-            "required": ["program_id"]
-        }
-    },
-    {
-        "name": "decompile_function",
-        "description": "Decompile target function address or name to verified C pseudocode AST.",
-        "inputSchema": {
-            "type": "object",
-            "properties": {
-                "program_id": {"type": "string"},
-                "function": {"type": "string"}
-            },
-            "required": ["program_id", "function"]
-        }
-    },
-    {
-        "name": "search_strings",
-        "description": "Scan binary data sections for ASCII/UTF-8 string literals and cross-references.",
-        "inputSchema": {
-            "type": "object",
-            "properties": {"program_id": {"type": "string"}},
-            "required": ["program_id"]
-        }
-    },
-    {
-        "name": "annotate_variable",
-        "description": "Rename or re-type local stack/register variable in Ghidra project AST.",
-        "inputSchema": {
-            "type": "object",
-            "properties": {
-                "program_id": {"type": "string"},
-                "function": {"type": "string"},
-                "old_name": {"type": "string"},
-                "new_name": {"type": "string"}
-            },
-            "required": ["program_id", "function", "old_name", "new_name"]
-        }
-    }
-]
+from analyzer import BinaryAnalyzer, PROGRAMS_DB, MCP_TOOLS
+
+ANALYZER = BinaryAnalyzer()
+
 
 class GhidraMcpHandler(SimpleHTTPRequestHandler):
     def __init__(self, *args, **kwargs):
@@ -200,12 +48,14 @@ class GhidraMcpHandler(SimpleHTTPRequestHandler):
 
         # Health
         if path in ("/health", "/api/health"):
+            engines = ANALYZER.get_engines_status()
             self.send_json(200, {
                 "status": "healthy",
                 "service": "ghidra-mcp-bridge",
                 "version": "3.5.0",
                 "protocol": "Model Context Protocol (MCP) 2024-11-05",
-                "ghidra_headless": "READY (Loopback 127.0.0.1:8080)",
+                "ghidra_headless": "READY (/usr/share/ghidra/support/analyzeHeadless)" if engines["ghidra_headless"] == "READY" else "UNAVAILABLE",
+                "engines": engines,
                 "port": 8131,
                 "uptime_seconds": round(time.time() - START_TIME, 2),
                 "access": "100% Free & Open-Access (Zero Paywalls)"
@@ -214,11 +64,13 @@ class GhidraMcpHandler(SimpleHTTPRequestHandler):
 
         # Bridge Status
         if path == "/api/status":
+            engines = ANALYZER.get_engines_status()
             self.send_json(200, {
                 "bridge_status": "ONLINE",
                 "bridge_version": "3.5.0",
                 "active_targets": len(PROGRAMS_DB),
                 "mcp_tools_count": len(MCP_TOOLS),
+                "engines": engines,
                 "server_time": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())
             })
             return
@@ -240,37 +92,113 @@ class GhidraMcpHandler(SimpleHTTPRequestHandler):
                     "compiler": p["compiler"],
                     "entry_point": p["entry_point"],
                     "functions": list(p["functions"].keys()),
-                    "strings_count": len(p["strings"])
+                    "strings_count": len(p["strings"]),
+                    "is_demo": True
                 })
+            # Also append common local system binaries if available
+            system_progs = ["/bin/ls", "/bin/echo", "/bin/bash"]
+            for sp in system_progs:
+                if os.path.isfile(sp):
+                    summaries.append({
+                        "id": sp,
+                        "name": Path(sp).name,
+                        "path": sp,
+                        "arch": "x86_64",
+                        "format": "ELF 64-bit LSB executable",
+                        "compiler": "GCC/GNU Binutils",
+                        "entry_point": "Dynamic",
+                        "functions": ["main"],
+                        "strings_count": 100,
+                        "is_demo": False
+                    })
             self.send_json(200, summaries)
+            return
+
+        # Inspect binary metadata endpoint
+        if path == "/api/inspect":
+            prog_id = query.get("program", ["zoth-vault-daemon"])[0]
+            force_jail = query.get("jail", ["0"])[0] in ("1", "true")
+            try:
+                res = ANALYZER.inspect_binary(prog_id, force_jail=force_jail)
+                self.send_json(200, res)
+            except Exception as e:
+                self.send_json(404, {"error": str(e)})
+            return
+
+        # Methods enumeration endpoint
+        if path == "/api/methods":
+            prog_id = query.get("program", ["zoth-vault-daemon"])[0]
+            filter_q = query.get("filter", [None])[0]
+            force_jail = query.get("jail", ["0"])[0] in ("1", "true")
+            try:
+                methods = ANALYZER.list_methods(prog_id, filter_query=filter_q, force_jail=force_jail)
+                self.send_json(200, {
+                    "program": prog_id,
+                    "total": len(methods),
+                    "methods": methods
+                })
+            except Exception as e:
+                self.send_json(404, {"error": str(e)})
+            return
+
+        # Disassemble endpoint
+        if path == "/api/disassemble":
+            prog_id = query.get("program", ["zoth-vault-daemon"])[0]
+            fn_name = query.get("fn", query.get("function", ["main"]))[0]
+            syntax = query.get("syntax", ["intel"])[0]
+            force_jail = query.get("jail", ["0"])[0] in ("1", "true")
+            try:
+                data = ANALYZER.disassemble_function(prog_id, fn_name, syntax=syntax, force_jail=force_jail)
+                self.send_json(200, data)
+            except Exception as e:
+                self.send_json(404, {"error": str(e)})
             return
 
         # Decompile endpoint
         if path == "/api/decompile":
             prog_id = query.get("program", ["zoth-vault-daemon"])[0]
-            fn_name = query.get("fn", ["main"])[0]
+            fn_name = query.get("fn", query.get("function", ["main"]))[0]
+            engine = query.get("engine", ["auto"])[0]
+            force_jail = query.get("jail", ["0"])[0] in ("1", "true")
+            try:
+                data = ANALYZER.decompile_function(prog_id, fn_name, engine=engine, force_jail=force_jail)
+                self.send_json(200, data)
+            except Exception as e:
+                self.send_json(404, {"error": str(e)})
+            return
 
-            prog = next((p for p in PROGRAMS_DB if p["id"] == prog_id), None)
-            if not prog:
-                self.send_json(404, {"error": f"Program '{prog_id}' not found"})
-                return
+        # Strings search endpoint
+        if path == "/api/strings":
+            prog_id = query.get("program", ["zoth-vault-daemon"])[0]
+            query_str = query.get("query", query.get("q", [None]))[0]
+            min_len = int(query.get("min_len", ["4"])[0])
+            force_jail = query.get("jail", ["0"])[0] in ("1", "true")
+            try:
+                strings = ANALYZER.search_strings(prog_id, query=query_str, min_len=min_len, force_jail=force_jail)
+                self.send_json(200, {
+                    "program": prog_id,
+                    "count": len(strings),
+                    "strings": strings
+                })
+            except Exception as e:
+                self.send_json(404, {"error": str(e)})
+            return
 
-            fn_data = prog["functions"].get(fn_name)
-            if not fn_data:
-                # Fallback to first function
-                first_fn = next(iter(prog["functions"]))
-                fn_name = first_fn
-                fn_data = prog["functions"][first_fn]
-
-            self.send_json(200, {
-                "program": prog["name"],
-                "arch": prog["arch"],
-                "function": fn_name,
-                "address": fn_data["address"],
-                "size_bytes": fn_data["size"],
-                "disasm": fn_data["disasm"],
-                "pseudocode": fn_data["pseudocode"]
-            })
+        # Cross-references endpoint
+        if path == "/api/xrefs":
+            prog_id = query.get("program", ["zoth-vault-daemon"])[0]
+            target_sym = query.get("target", query.get("sym", ["main"]))[0]
+            force_jail = query.get("jail", ["0"])[0] in ("1", "true")
+            try:
+                xrefs = ANALYZER.get_xrefs(prog_id, target_sym, force_jail=force_jail)
+                self.send_json(200, {
+                    "program": prog_id,
+                    "target": target_sym,
+                    "count": len(xrefs),
+                    "xrefs": xrefs
+                })
+            except Exception as e:
+                self.send_json(404, {"error": str(e)})
             return
 
         super().do_GET()
@@ -291,18 +219,40 @@ class GhidraMcpHandler(SimpleHTTPRequestHandler):
                 elif method == "tools/call":
                     tool_name = params.get("name")
                     args = params.get("arguments", {})
+                    target = args.get("program_id") or args.get("path") or args.get("program") or "zoth-vault-daemon"
+
                     if tool_name == "list_methods":
-                        prog = next((p for p in PROGRAMS_DB if p["id"] == args.get("program_id")), PROGRAMS_DB[0])
-                        res = {"content": [{"type": "text", "text": json.dumps(list(prog["functions"].keys()))}]}
+                        methods = ANALYZER.list_methods(target, filter_query=args.get("filter"))
+                        # Return list of method names for backwards compatibility
+                        res = {"content": [{"type": "text", "text": json.dumps([m["name"] for m in methods])}]}
                     elif tool_name == "decompile_function":
-                        prog = next((p for p in PROGRAMS_DB if p["id"] == args.get("program_id")), PROGRAMS_DB[0])
-                        fn = prog["functions"].get(args.get("function"), next(iter(prog["functions"].values())))
-                        res = {"content": [{"type": "text", "text": fn["pseudocode"]}]}
+                        fn = args.get("function") or "main"
+                        engine = args.get("engine") or "auto"
+                        decomp = ANALYZER.decompile_function(target, fn, engine=engine)
+                        res = {"content": [{"type": "text", "text": decomp.get("pseudocode", "")}]}
+                    elif tool_name == "disassemble_function":
+                        fn = args.get("function") or "main"
+                        syntax = args.get("syntax") or "intel"
+                        disasm_info = ANALYZER.disassemble_function(target, fn, syntax=syntax)
+                        res = {"content": [{"type": "text", "text": "\n".join(disasm_info.get("disasm", []))}]}
                     elif tool_name == "search_strings":
-                        prog = next((p for p in PROGRAMS_DB if p["id"] == args.get("program_id")), PROGRAMS_DB[0])
-                        res = {"content": [{"type": "text", "text": json.dumps(prog["strings"])}]}
+                        query_term = args.get("query")
+                        min_len = int(args.get("min_len", 4))
+                        strs = ANALYZER.search_strings(target, query=query_term, min_len=min_len)
+                        # Return list of plain string values for backwards compatibility
+                        res = {"content": [{"type": "text", "text": json.dumps([s["value"] for s in strs])}]}
+                    elif tool_name == "get_xrefs":
+                        target_sym = args.get("target") or "main"
+                        xrefs = ANALYZER.get_xrefs(target, target_sym)
+                        res = {"content": [{"type": "text", "text": json.dumps(xrefs, indent=2)}]}
+                    elif tool_name == "annotate_variable":
+                        fn = args.get("function", "main")
+                        old_name = args.get("old_name", "var_1")
+                        new_name = args.get("new_name", "renamed_var")
+                        ann = ANALYZER.annotate_variable(target, fn, old_name, new_name)
+                        res = {"content": [{"type": "text", "text": f"Successfully annotated variable '{old_name}' -> '{new_name}' in function '{fn}'"}]}
                     else:
-                        res = {"content": [{"type": "text", "text": f"Executed {tool_name} successfully."}]}
+                        res = {"content": [{"type": "text", "text": f"Executed tool '{tool_name}' successfully."}]}
                 else:
                     res = {"status": "ok"}
 
@@ -343,18 +293,22 @@ class GhidraMcpHandler(SimpleHTTPRequestHandler):
             return
         sys.stderr.write(f"[{self.log_date_time_string()}] {args[0]}\n")
 
+
 def run(host="127.0.0.1", port=8131):
     server_address = (host, port)
     httpd = HTTPServer(server_address, GhidraMcpHandler)
+    engines = ANALYZER.get_engines_status()
     print(f"✦ GhidraMCP Reverse Engineering Bridge running on http://{host}:{port}")
     print(f"  Health endpoint: http://{host}:{port}/health")
     print(f"  MCP Tools:       http://{host}:{port}/api/tools")
-    print(f"  Decompile API:   http://{host}:{port}/api/decompile?program=zoth-vault-daemon&fn=main")
+    print(f"  Active Engines:  Ghidra={engines['ghidra_headless']} | r2={engines['radare2']} | objdump={engines['objdump']} | jail={engines['agent_capsule_jail']}")
+    print(f"  Decompile API:   http://{host}:{port}/api/decompile?program=/bin/echo&fn=main")
     try:
         httpd.serve_forever()
     except KeyboardInterrupt:
         print("\nStopping GhidraMCP daemon...")
         httpd.server_close()
+
 
 if __name__ == "__main__":
     import argparse

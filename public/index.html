@@ -362,6 +362,7 @@
       <span>100% FREE &amp; OPEN ACCESS · ZERO PAYWALLS · GHIDRAMCP DAEMON :8131</span>
     </div>
     <div class="support-actions">
+      <button class="btn-sol" style="color:#d4af37;border-color:rgba(212,175,55,0.4);cursor:pointer;" onclick="window.__sovTutorial&&window.__sovTutorial.open()">✨ Quickstart</button>
       <a class="btn-gold" href="https://buy.stripe.com/3cIfZg27PdKo2D64Ocfw40X" target="_blank" rel="noopener noreferrer">
         ☕ Buy Us a Coffee
       </a>
@@ -385,17 +386,21 @@
 
       <div class="controls-grid">
         <div class="control-group">
-          <label>Target Binary</label>
-          <select id="progSelect" onchange="loadProgram()">
-            <option value="zoth-vault-daemon">zoth-vault-daemon.elf (x86_64)</option>
-            <option value="firmware-auth-arm">firmware_boot.bin (ARM Cortex-M4)</option>
+          <label>Target Binary / Executable</label>
+          <select id="progSelect" onchange="onProgChange()">
+            <option value="zoth-vault-daemon">zoth-vault-daemon.elf (Demo x86_64)</option>
+            <option value="firmware-auth-arm">firmware_boot.bin (Demo ARM Cortex-M4)</option>
+            <option value="/bin/echo">/bin/echo (Native System ELF)</option>
+            <option value="/bin/ls">/bin/ls (Native System ELF)</option>
+            <option value="/bin/bash">/bin/bash (Native System ELF)</option>
+            <option value="__custom__">⚙️ Custom Binary Path...</option>
           </select>
+          <input type="text" id="customProgInput" placeholder="/path/to/binary" style="display:none;margin-top:6px;width:100%;background:#0d1117;border:1px solid var(--card-border);color:#fff;padding:8px 12px;border-radius:6px;font-family:var(--font-mono);font-size:0.8rem;" onchange="loadProgram()" />
         </div>
         <div class="control-group">
-          <label>Target Function</label>
+          <label>Target Function / Symbol</label>
           <select id="funcSelect" onchange="decompileSelected()">
-            <option value="main">main (0x00401020)</option>
-            <option value="argon2id_kdf_derive">argon2id_kdf_derive (0x00401340)</option>
+            <option value="main">main</option>
           </select>
         </div>
         <div class="control-group" style="display:flex;align-items:flex-end;">
@@ -410,6 +415,8 @@
         <button class="btn-tool" onclick="mcpCall('list_methods')">🔍 list_methods</button>
         <button class="btn-tool" onclick="mcpCall('search_strings')">🏷️ search_strings</button>
         <button class="btn-tool" onclick="mcpCall('decompile_function')">⚡ decompile_function</button>
+        <button class="btn-tool" onclick="mcpCall('disassemble_function')">📟 disassemble</button>
+        <button class="btn-tool" onclick="mcpCall('get_xrefs')">🔗 get_xrefs</button>
       </div>
     </div>
 
@@ -456,35 +463,73 @@
   <script>
     let currentDecomp = null;
 
-    async function loadProgram() {
-      const prog = document.getElementById('progSelect').value;
-      const fnSelect = document.getElementById('funcSelect');
-      fnSelect.innerHTML = '';
+    function getSelectedTarget() {
+      const selectVal = document.getElementById('progSelect').value;
+      if (selectVal === '__custom__') {
+        const inp = document.getElementById('customProgInput').value.trim();
+        return inp || '/bin/echo';
+      }
+      return selectVal;
+    }
 
-      if (prog === 'zoth-vault-daemon') {
-        fnSelect.innerHTML = '<option value="main">main (0x00401020)</option><option value="argon2id_kdf_derive">argon2id_kdf_derive (0x00401340)</option>';
+    function onProgChange() {
+      const selectVal = document.getElementById('progSelect').value;
+      const customInp = document.getElementById('customProgInput');
+      if (selectVal === '__custom__') {
+        customInp.style.display = 'block';
+        customInp.focus();
       } else {
-        fnSelect.innerHTML = '<option value="Reset_Handler">Reset_Handler (0x08000100)</option>';
+        customInp.style.display = 'none';
+      }
+      loadProgram();
+    }
+
+    async function loadProgram() {
+      const prog = getSelectedTarget();
+      const fnSelect = document.getElementById('funcSelect');
+      fnSelect.innerHTML = '<option value="">Loading functions...</option>';
+
+      try {
+        const resp = await fetch(`/api/methods?program=${encodeURIComponent(prog)}`);
+        if (resp.ok) {
+          const data = await resp.json();
+          fnSelect.innerHTML = '';
+          const methods = data.methods || [];
+          if (methods.length === 0) {
+            fnSelect.innerHTML = '<option value="main">main</option>';
+          } else {
+            methods.slice(0, 50).forEach(m => {
+              const opt = document.createElement('option');
+              opt.value = m.name;
+              opt.textContent = `${m.name} (${m.address || 'sym'})`;
+              fnSelect.appendChild(opt);
+            });
+          }
+        } else {
+          fnSelect.innerHTML = '<option value="main">main</option>';
+        }
+      } catch (e) {
+        fnSelect.innerHTML = '<option value="main">main</option>';
       }
       decompileSelected();
     }
 
     async function decompileSelected() {
-      const prog = document.getElementById('progSelect').value;
-      const fn = document.getElementById('funcSelect').value;
+      const prog = getSelectedTarget();
+      const fn = document.getElementById('funcSelect').value || 'main';
       const mcpLog = document.getElementById('mcpLog');
 
       mcpLog.textContent = `--> MCP jsonrpc: "2.0", method: "tools/call", name: "decompile_function", args: { program: "${prog}", function: "${fn}" }`;
 
       try {
-        const resp = await fetch(`/api/decompile?program=${prog}&fn=${fn}`);
+        const resp = await fetch(`/api/decompile?program=${encodeURIComponent(prog)}&fn=${encodeURIComponent(fn)}`);
         if (resp.ok) {
           const data = await resp.json();
           currentDecomp = data;
-          document.getElementById('disasmArch').textContent = data.arch;
-          document.getElementById('disasmView').textContent = (data.disasm || []).join('\n');
+          document.getElementById('disasmArch').textContent = `${data.arch} [${data.engine_used || 'Engine'}]`;
+          document.getElementById('disasmView').textContent = (data.disasm || []).join('\n') || '// No disassembly returned';
           document.getElementById('pseudoView').textContent = data.pseudocode || '// No decompilation returned';
-          mcpLog.textContent += `\n<-- MCP result: 200 OK (Function AST size: ${data.size_bytes} bytes)`;
+          mcpLog.textContent += `\n<-- MCP result: 200 OK (Engine: ${data.engine_used || 'Decompiler'} | AST size: ${data.size_bytes || 0} bytes)`;
         }
       } catch (err) {
         document.getElementById('pseudoView').textContent = '// Error communicating with GhidraMCP daemon: ' + err.message;
@@ -492,13 +537,20 @@
     }
 
     async function mcpCall(toolName) {
-      const prog = document.getElementById('progSelect').value;
-      const fn = document.getElementById('funcSelect').value;
+      const prog = getSelectedTarget();
+      const fn = document.getElementById('funcSelect').value || 'main';
       const mcpLog = document.getElementById('mcpLog');
 
       mcpLog.textContent = `--> MCP tools/call: "${toolName}" for ${prog}...`;
 
       try {
+        let args = { program_id: prog, function: fn };
+        if (toolName === 'get_xrefs') {
+          args = { program_id: prog, target: fn };
+        } else if (toolName === 'search_strings') {
+          args = { program_id: prog, query: '' };
+        }
+
         const resp = await fetch('/api/mcp', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
@@ -508,13 +560,16 @@
             method: 'tools/call',
             params: {
               name: toolName,
-              arguments: { program_id: prog, function: fn }
+              arguments: args
             }
           })
         });
         if (resp.ok) {
           const res = await resp.json();
           mcpLog.textContent += `\n<-- Response: ${JSON.stringify(res.result, null, 2)}`;
+          if (toolName === 'disassemble_function' && res.result && res.result.content) {
+            document.getElementById('disasmView').textContent = res.result.content[0].text;
+          }
         }
       } catch (e) {
         mcpLog.textContent += `\n<-- Call failed: ${e.message}`;
@@ -536,11 +591,12 @@
   <script>
     window.addEventListener("DOMContentLoaded", function() {
       if (window.createSovereignTutorial) {
-        window.createSovereignTutorial({
+        window.__sovTutorial = window.createSovereignTutorial({
           toolId: "ghidra-mcp-bridge",
           toolName: "GhidraMCP Binary Reverse Engineering Bridge",
           tagline: "Connect AI agents directly into NSA Ghidra for automated binary disassembly!",
           accentColor: "#8B5CF6",
+          autoOpen: false,
           steps: [{"icon": "\ud83d\udd2c", "title": "What is Reverse Engineering?", "desc": "Decompiles executable programs and malware into assembly and C code to figure out how they work under the hood."}, {"icon": "\ud83e\udd16", "title": "AI Assistant for Ghidra", "desc": "Lets autonomous coding agents search functions, rename variables, and find buffer overflows inside Ghidra."}, {"icon": "\ud83d\udd0c", "title": "Standard MCP Server", "desc": "Exposes Ghidra's headless decompiler directly over the Model Context Protocol."}]
         });
       }
