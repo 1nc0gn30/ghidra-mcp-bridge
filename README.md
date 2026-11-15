@@ -150,3 +150,16 @@ flowchart LR
     Studio --> WEB
     WEB --> Engines
 ```
+
+---
+
+## Support
+
+GhidraMCP Binary Reverse Engineering Bridge is 100% free, open-access, and unlocked software with zero paywalls. Optional community support is available via:
+
+- **Stripe**: [☕ Buy Us a Coffee](https://buy.stripe.com/3cIfZg27PdKo2D64Ocfw40X)
+- **Solana Tip**: `GG2eQbVh8ut1BK6j1A2tz7pSySdLpD38BgyEhGcxdXoK` (`solana:GG2eQbVh8ut1BK6j1A2tz7pSySdLpD38BgyEhGcxdXoK`)
+
+## License
+
+MIT License — Engineered by Neal Frazier Tech ([`@1nc0gn30`](https://github.com/1nc0gn30)) • [NullAI Platform](https://nullai.tech).
