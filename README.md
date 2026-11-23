@@ -153,6 +153,21 @@ flowchart LR
 
 ---
 
+## ZothOS CLI Usage
+
+```bash
+ghidra-mcp-bridge --help        # exit 0 — subcommand reference
+ghidra-mcp-bridge --json        # exit 0 — deterministic JSON status (installed, repo_path, engines)
+ghidra-mcp-bridge --status      # check local ZothOS installation & daemon status
+ghidra-mcp-bridge analyze /bin/ls
+ghidra-mcp-bridge decompile /bin/ls main
+ghidra-mcp-bridge serve         # run the MCP bridge daemon on http://127.0.0.1:8131
+ghidra-mcp-bridge-tui           # Braille terminal HUD variant
+```
+
+Installation check: `ghidra-mcp-bridge --status` reports whether Ghidra headless, Radare2 and GNU
+Binutils engines are `READY` on this machine. Python unit tests live in `tests/` (`pytest tests/`).
+
 ## Support
 
 GhidraMCP Binary Reverse Engineering Bridge is 100% free, open-access, and unlocked software with zero paywalls. Optional community support is available via:
