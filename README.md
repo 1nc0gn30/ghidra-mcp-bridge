@@ -1,180 +1,116 @@
 <div align="center">
-  <img src="assets/hero-banner.svg" alt="GhidraMCP Bridge — Sovereign Architecture Banner" width="100%" />
+  <img src="assets/hero-banner.svg" alt="GhidraMCP Binary Reverse Engineering Bridge v3.6.0 Banner" width="100%" />
 </div>
 
 <br />
 
-<div align="center">
-  <a href="https://zoth.nullai.tech/tools/ghidra-mcp-bridge"><img src="https://img.shields.io/badge/Zoth_Studio_v2-Workspace-D4AF37?style=for-the-badge&logo=sparkles&logoColor=black" alt="Zoth Studio Workspace" /></a>
-  <a href="http://127.0.0.1:8131"><img src="https://img.shields.io/badge/Daemon-Port_:8131-38BDF8?style=for-the-badge&logo=linux&logoColor=black" alt="Port :8131" /></a>
-  <a href="https://nullai.tech"><img src="https://img.shields.io/badge/Protocol-MCP_2024--11--05-10B981?style=for-the-badge&logo=shield&logoColor=black" alt="MCP Protocol" /></a>
-  <a href="https://github.com/1nc0gn30/ghidra-mcp-bridge"><img src="https://img.shields.io/badge/Engines-Ghidra_·_r2_·_Binutils-A855F7?style=for-the-badge&logo=gnu&logoColor=white" alt="Analysis Engines" /></a>
-</div>
+# GhidraMCP Binary Reverse Engineering Bridge (`ghidra-mcp-bridge` v3.6.0)
 
-# ⚡ GhidraMCP Binary Reverse Engineering Bridge (`ghidra-mcp-bridge`)
-
-> **LaurieWired Ghidra Model Context Protocol (MCP) bridge for autonomous binary decompilation, AST method analysis, and project variable annotation in the NullAI Platform.**
+Local-first Model Context Protocol (`MCP 2024-11-05`) binary reverse engineering bridge, pure-Python ELF/PE/Mach-O/WASM header & Shannon entropy parser, and dual-theme loopback workstation (`127.0.0.1:8131`). Inspired by [LaurieWired/GhidraMCP](https://github.com/LaurieWired/GhidraMCP) and maintained for Zoth Studio v2 and ZothOS by **Neal Frazier Tech (`@1nc0gn30`) • NullAI Platform**.
 
 ---
 
-## 🏛️ Architectural Overview
-
-**GhidraMCP Bridge** is an official sovereign reverse engineering tool in the **[Zoth Studio v2](https://zoth.nullai.tech)** (77-Tool Matrix) and **[ZothOS Linux 3.3](https://zothos.nullai.tech)** ecosystem, engineered by **1nc0gn30 • NullAI ([@1nc0gn30](https://github.com/1nc0gn30))**.
+## Architecture & Security Model
 
 | Property | Specification |
 | :--- | :--- |
-| **Tool ID** | `ghidra-mcp-bridge` |
+| **Tool ID & Version** | `ghidra-mcp-bridge` · `v3.6.0` |
 | **Category** | `Security & Enclave` |
-| **Daemon Port** | `http://127.0.0.1:8131` |
-| **Workbench Route** | `http://127.0.0.1:3000/tools/ghidra-mcp-bridge` |
-| **Upstream Architecture** | [LaurieWired/GhidraMCP](https://github.com/LaurieWired/GhidraMCP) |
-| **Analysis Engines** | NSA Ghidra (`analyzeHeadless`), Radare2 (`r2`), GNU Binutils (`objdump`, `readelf`, `nm`, `strings`), `agent-capsule-jail` |
-| **Supported Formats** | Linux ELF (32/64-bit), Windows PE, Apple Mach-O, Raw Flash Firmware |
-| **Protocol** | Model Context Protocol (MCP) 2024-11-05 via JSON-RPC 2.0 |
-| **Execution Mode** | Local Enclave, CLI Standalone & MCP Daemon |
-| **License** | 100% Free & Open Access (Zero Paywalls) |
+| **Loopback Daemon** | `http://127.0.0.1:8131` (on-demand `ThreadingHTTPServer`, zero third-party Python dependencies) |
+| **Studio Route** | `http://127.0.0.1:3000/tools/ghidra-mcp-bridge` |
+| **CLI & TUI Binaries** | `/usr/local/bin/ghidra-mcp-bridge` (`ghidra-bridge`, `ghidra-mcp`), `/usr/local/bin/ghidra-mcp-bridge-tui` |
+| **Analysis Engines** | Pure-Python `struct` ELF32/ELF64/PE32/PE32+/Mach-O/WASM parser, NSA Ghidra Headless (`analyzeHeadless`), Radare2 (`r2`), GNU Binutils (`objdump`, `readelf`, `nm`, `strings`), `agent-capsule-jail` |
+| **MCP Transports** | HTTP `POST /api/mcp` and CLI stdio `ghidra-mcp-bridge mcp` (`JSON-RPC 2.0`, `protocolVersion: 2024-11-05`, 8 tools) |
+| **Security Guards** | Loopback-only `Host` (`403`), exact-port loopback CORS `Origin` allowlist (`403`, zero `ACAO: *`, `Vary: Origin`), all 4 HTTP security headers, disabled directory listings (`403`), `1 MiB` POST cap (`413`), strict symbol regex allowlist (`^[A-Za-z0-9_.@:$+-]{1,128}$`), executable magic-byte verification |
+| **License** | MIT · 100% Free & Open Access (Zero Paywalls) |
 
 ---
 
-## 💎 Key Capabilities & Real Binary Reverse Engineering Engine
+## Core Capabilities
 
-- **Real Binary Dynamic Analysis**: Upgraded from canned mocks to inspecting live compiled binaries on disk (`/bin/ls`, `/bin/echo`, custom executables, firmware blobs).
-- **Multi-Engine Decompilation**: High-level C pseudocode reconstruction via Radare2 (`pdc`), NSA Ghidra headless (`analyzeHeadless`), or assembly AST synthesis.
-- **Native Disassembly with Dual Syntax**: Generates Intel and AT&T disassembly with instruction offsets, function bounds, and resolved symbol labels via `objdump -d` and `r2 pdf`.
-- **String & Offset Extraction**: Scans all binary data and text sections with exact hexadecimal file offsets via `strings -a -t x`.
-- **Call-Site & Cross-Reference (XREF) Mapping**: Identifies all callers, jump sites, and data references to specific symbols or addresses.
-- **Security Isolation & Quota Management**: Integrates with `agent-capsule-jail` (`bwrap` sandbox, memory ceilings, CPU timeouts) for safe analysis of untrusted files.
-- **Dual-Pane Workstation**: Side-by-side native assembly instruction streams and syntax-highlighted C pseudocode in browser.
-- **JSON-RPC 2.0 MCP Protocol**: Seamlessly integrated with Claude Code, Cursor, AGY, and Zoth Studio autonomous agents.
+- **Pure-Python Multi-Format Binary Parser**: Inspects ELF32, ELF64, PE32, PE32+, Mach-O 32/64-bit, and WASM headers and section tables directly via `struct`, rejecting plaintext or non-executable files.
+- **Per-Section & Whole-File Shannon Entropy**: Computes exact `0.00–8.00 bits/byte` entropy per section and flags `>= 7.0 bits/byte` regions as `PACKED / ENCRYPTED`.
+- **Bounded 16-Byte Hex + ASCII Dump**: Exposes `/api/hex`, CLI `hex`, and MCP `read_hex_dump` with offset and length validation (`16–4096` bytes).
+- **Multi-Engine Disassembly & Decompilation**: Supports Intel/AT&T disassembly (`r2 pdf` / `objdump`) and C pseudocode recovery (`r2 pdc`, NSA Ghidra `analyzeHeadless`, or AST fallback).
+- **Persistent Session Variable Annotations**: `annotate_variable` applies whole-word renames (`\b<old>\b -> <new>`) plus an annotation header comment directly in subsequent `decompile_function` and `disassemble_function` outputs.
+- **Dual-Theme Zero-Egress Web Workstation**: Editorial Ivory Light and Obsidian Gold Dark themes (`?theme=light|dark`, `?embed=1`, `prefers-color-scheme`) with zero external CDN requests.
 
 ---
 
-## 🚀 ZothOS CLI & Subcommands
+## REST API Endpoints (`127.0.0.1:8131`)
 
-Interact with the GhidraMCP bridge directly from your terminal:
+- `GET` / `HEAD /health`, `/api/health`, `/api/status`, `/api/tools`, `/api/programs`
+- `GET` / `HEAD /api/sections?program=<id_or_path>` and `/api/entropy?program=<id_or_path>`
+- `GET /api/hex?program=<id_or_path>&offset=0&length=256`
+- `GET /api/inspect?program=<id_or_path>`
+- `GET /api/methods?program=<id_or_path>&filter=<query>`
+- `GET /api/disassemble?program=<id_or_path>&fn=<symbol>&syntax=<intel|att>`
+- `GET /api/decompile?program=<id_or_path>&fn=<symbol>&engine=<auto|r2|ghidra>`
+- `GET /api/strings?program=<id_or_path>&query=<q>&min_len=4`
+- `GET /api/xrefs?program=<id_or_path>&target=<symbol>`
+- `POST /api/mcp` (JSON-RPC 2.0 MCP endpoint)
+
+---
+
+## Model Context Protocol (MCP) — 8 Registered Tools
+
+Available over both HTTP (`POST http://127.0.0.1:8131/api/mcp`) and stdio (`ghidra-mcp-bridge mcp`):
+
+1. `list_methods` — Enumerate exported, internal, and dynamic function symbols.
+2. `decompile_function` — Decompile function to C pseudocode AST with active annotations applied.
+3. `disassemble_function` — Disassemble function to Intel or AT&T native instructions.
+4. `search_strings` — Extract ASCII/UTF-8 strings with hexadecimal file offsets.
+5. `get_xrefs` — Find callers and cross-references to a symbol or address.
+6. `annotate_variable` — Rename a variable in session store and reflect it in decompile/disassembly output.
+7. `inspect_sections_and_entropy` — Parse binary headers, section table, and per-section Shannon entropy.
+8. `read_hex_dump` — Read a bounded 16-byte-per-line hex and ASCII dump.
+
+---
+
+## ZothOS CLI & TUI Commands
 
 ```bash
-# Check installation and live daemon telemetry
+# Status, JSON telemetry, and workbench URLs
 ghidra-mcp-bridge --status
-# Or deterministic JSON telemetry
 ghidra-mcp-bridge --json
+ghidra-mcp-bridge --ui
 
-# 1. Full binary inspection & symbol analysis
-ghidra-mcp-bridge analyze /bin/ls
-ghidra-mcp-bridge analyze /bin/ls --methods
-ghidra-mcp-bridge analyze /bin/ls --strings POSIX
-ghidra-mcp-bridge analyze /bin/ls --xrefs bindtextdomain
+# Real binary inspection, sections, entropy, and hex dump
+ghidra-mcp-bridge analyze /bin/echo --methods --strings POSIX
+ghidra-mcp-bridge sections /bin/echo
+ghidra-mcp-bridge entropy /bin/echo
+ghidra-mcp-bridge hex /bin/echo --offset 0 --length 128
 
-# 2. Native disassembly (Intel or AT&T syntax)
-ghidra-mcp-bridge disasm /bin/ls main
-ghidra-mcp-bridge disasm /bin/echo main --syntax att
-
-# 3. High-level C pseudocode decompilation
-ghidra-mcp-bridge decompile /bin/echo main
-ghidra-mcp-bridge decompile /bin/ls main --engine auto
-
-# 4. Symbol enumeration & function filtering
-ghidra-mcp-bridge methods /bin/echo --filter getenv
-
-# 5. Hexadecimal string search
+# Disassembly, decompilation, strings, and cross-references
+ghidra-mcp-bridge disasm /bin/echo main --syntax intel
+ghidra-mcp-bridge decompile /bin/echo main --engine auto
 ghidra-mcp-bridge strings /bin/echo --query POSIX
-
-# 6. Cross-reference analysis
 ghidra-mcp-bridge xrefs /bin/echo getenv
 
-# 7. Safe sandboxed execution via Agent Capsule Jail
-ghidra-mcp-bridge analyze /tmp/untrusted.elf --jail
+# Start loopback HTTP daemon or stdio MCP server
+ghidra-mcp-bridge serve --host 127.0.0.1 --port 8131
+ghidra-mcp-bridge mcp
 
-# 8. Start local MCP daemon
-ghidra-mcp-bridge serve --port 8131
+# Real toolchain & binary telemetry TUI
+ghidra-mcp-bridge-tui --status
+ghidra-mcp-bridge-tui --status --json
 ```
 
 ---
 
-## 🛰️ Model Context Protocol (MCP) Tools Registry
-
-The bridge exposes the following JSON-RPC 2.0 tools on `POST /api/mcp`:
-
-1. `list_methods`: Enumerates exported, internal, and dynamic symbols in target binary.
-2. `decompile_function`: Decompiles specified function to structured C pseudocode AST.
-3. `disassemble_function`: Disassembles function instructions using Intel or AT&T syntax.
-4. `search_strings`: Searches binary data sections for string literals matching query with file offsets.
-5. `get_xrefs`: Traces callers, call instructions, and cross-references to the given symbol or address.
-6. `annotate_variable`: Renames stack/register variables in the decompiler AST.
-
----
-
-## ☕ 100% Free Open Access & Sovereign Architecture
-
-Every tool across the Zoth ecosystem is **100% free, open, and unlocked by default**. Zero paywalls, zero license modals, zero blur locks.
-
-If you appreciate the sovereign reverse engineering tooling of ZothOS, consider supporting continuous development:
-
-* **☕ Buy Us a Coffee (Stripe)**: [buy.stripe.com/3cIfZg27PdKo2D64Ocfw40X](https://buy.stripe.com/3cIfZg27PdKo2D64Ocfw40X)
-* **◎ Solana Tip Address**: `GG2eQbVh8ut1BK6j1A2tz7pSySdLpD38BgyEhGcxdXoK` (`solana:GG2eQbVh8ut1BK6j1A2tz7pSySdLpD38BgyEhGcxdXoK`)
-
----
-
-<div align="center">
-  <sub>Engineered by <b>1nc0gn30 • NullAI</b> (<a href="https://github.com/1nc0gn30">@1nc0gn30</a>) &bull; <a href="https://nullai.tech">NullAI Platform</a> &bull; <a href="https://zoth.nullai.tech">Zoth Studio v2</a></sub>
-</div>
-
----
-
-## 🏛️ ZothOS v3.4, Zoth Studio v2 & Obsidian Second Brain Ecosystem
-
-```mermaid
-flowchart LR
-    subgraph ZothOS["🐧 ZothOS v3.4 CLI & Braille TUI"]
-        CLI["ghidra-mcp-bridge --help / --json"]
-        TUI["ghidra-mcp-bridge-tui<br/>Unicode U+2800 2x4 Braille"]
-    end
-
-    subgraph Workstation["⚡ Sovereign Workstation"]
-        WEB["http://127.0.0.1:8131/<br/>REST API & /health"]
-    end
-
-    subgraph Studio["🎨 Zoth Studio v2 Matrix"]
-        ROUTE["/tools/ghidra-mcp-bridge<br/>Dual-Pane Disasm & C AST"]
-    end
-
-    subgraph Engines["🔧 Reverse Engineering Engines"]
-        GH["NSA Ghidra Headless<br/>analyzeHeadless"]
-        R2["Radare2<br/>afl, pdf, pdc, axt"]
-        BIN["GNU Binutils<br/>objdump, readelf, strings"]
-        JAIL["Agent Capsule Jail<br/>bwrap Enclave"]
-    end
-
-    ZothOS --> Engines
-    Workstation --> Engines
-    Studio --> WEB
-    WEB --> Engines
-```
-
----
-
-## ZothOS CLI Usage
+## Tests
 
 ```bash
-ghidra-mcp-bridge --help        # exit 0 — subcommand reference
-ghidra-mcp-bridge --json        # exit 0 — deterministic JSON status (installed, repo_path, engines)
-ghidra-mcp-bridge --status      # check local ZothOS installation & daemon status
-ghidra-mcp-bridge analyze /bin/ls
-ghidra-mcp-bridge decompile /bin/ls main
-ghidra-mcp-bridge serve         # run the MCP bridge daemon on http://127.0.0.1:8131
-ghidra-mcp-bridge-tui           # Braille terminal HUD variant
+PYTHONPATH=. /opt/zothos-ai-env/bin/pytest -q
 ```
 
-Installation check: `ghidra-mcp-bridge --status` reports whether Ghidra headless, Radare2 and GNU
-Binutils engines are `READY` on this machine. Python unit tests live in `tests/` (`pytest tests/`).
+---
 
-## Support
+## Support & Attribution
 
-GhidraMCP Binary Reverse Engineering Bridge is 100% free, open-access, and unlocked software with zero paywalls. Optional community support is available via:
+GhidraMCP Binary Reverse Engineering Bridge is 100% free and open-access software with zero paywalls. Optional support:
 
 - **Stripe**: [☕ Buy Us a Coffee](https://buy.stripe.com/3cIfZg27PdKo2D64Ocfw40X)
 - **Solana Tip**: `GG2eQbVh8ut1BK6j1A2tz7pSySdLpD38BgyEhGcxdXoK` (`solana:GG2eQbVh8ut1BK6j1A2tz7pSySdLpD38BgyEhGcxdXoK`)
 
-## License
-
-MIT License — Engineered by Neal Frazier Tech ([`@1nc0gn30`](https://github.com/1nc0gn30)) • [NullAI Platform](https://nullai.tech).
+MIT License — **Engineered by Neal Frazier Tech (@1nc0gn30) • NullAI Platform** ([GitHub](https://github.com/1nc0gn30/ghidra-mcp-bridge) · [nullai.tech](https://nullai.tech)).
