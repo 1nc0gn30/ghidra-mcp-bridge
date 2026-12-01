@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>GhidraMCP Binary Reverse Engineering Bridge v3.6.0 — Local Workstation</title>
+  <title>GhidraMCP Binary Reverse Engineering Bridge v3.7.0 — Local Workstation</title>
   <meta name="description" content="Local Model Context Protocol (MCP) binary reverse engineering bridge with ELF/PE/Mach-O/WASM section & Shannon entropy parsing, hex dump, disassembly, and C decompilation.">
   <meta name="keywords" content="ghidra, mcp, reverse engineering, elf, pe, mach-o, shannon entropy, hex dump, decompiler, disassembler, zothos">
   <meta name="author" content="Engineered by Neal Frazier Tech (@1nc0gn30) • NullAI Platform">
@@ -14,7 +14,7 @@
   <!-- OpenGraph Meta -->
   <meta property="og:type" content="website">
   <meta property="og:url" content="https://zoth.nullai.tech/tools/ghidra-mcp-bridge">
-  <meta property="og:title" content="GhidraMCP Binary Reverse Engineering Bridge v3.6.0">
+  <meta property="og:title" content="GhidraMCP Binary Reverse Engineering Bridge v3.7.0">
   <meta property="og:description" content="Local ELF/PE/Mach-O/WASM binary analysis, Shannon entropy, hex dump, disassembly, C decompilation, and 8-tool JSON-RPC 2.0 MCP server.">
   <meta property="og:image" content="https://zoth.nullai.tech/og-image.png">
 
@@ -22,7 +22,7 @@
   <meta name="twitter:card" content="summary_large_image">
   <meta name="twitter:site" content="@1nc0gn30">
   <meta name="twitter:creator" content="@1nc0gn30">
-  <meta name="twitter:title" content="GhidraMCP Binary Reverse Engineering Bridge v3.6.0">
+  <meta name="twitter:title" content="GhidraMCP Binary Reverse Engineering Bridge v3.7.0">
   <meta name="twitter:description" content="Local ELF/PE/Mach-O/WASM binary analysis, Shannon entropy, hex dump, disassembly, and 8-tool MCP bridge.">
   <meta name="twitter:image" content="https://zoth.nullai.tech/og-image.png">
 
@@ -34,7 +34,7 @@
       {
         "@type": ["WebApplication", "SoftwareApplication"],
         "name": "GhidraMCP Binary Reverse Engineering Bridge",
-        "softwareVersion": "3.6.0",
+        "softwareVersion": "3.7.0",
         "url": "https://zoth.nullai.tech/tools/ghidra-mcp-bridge",
         "applicationCategory": "DeveloperApplication",
         "operatingSystem": "Linux, ZothOS, Modern Browsers",
@@ -63,10 +63,10 @@
         "mainEntity": [
           {
             "@type": "Question",
-            "name": "What binary formats and MCP tools does GhidraMCP Bridge v3.6.0 support?",
+            "name": "What binary formats and MCP tools does GhidraMCP Bridge v3.7.0 support?",
             "acceptedAnswer": {
               "@type": "Answer",
-              "text": "GhidraMCP Bridge v3.6.0 parses ELF32/ELF64, PE32/PE32+, Mach-O 32/64-bit, and WASM headers and sections, computes per-section Shannon entropy, produces bounded 16-byte hex dumps, runs Radare2, GNU Binutils, and NSA Ghidra Headless analysis, and exposes 8 JSON-RPC 2.0 MCP tools over HTTP (:8131) and CLI stdio."
+              "text": "GhidraMCP Bridge v3.7.0 parses ELF32/ELF64, PE32/PE32+, Mach-O 32/64-bit, and WASM headers and sections, computes per-section Shannon entropy, produces bounded 16-byte hex dumps, runs Radare2, GNU Binutils, and NSA Ghidra Headless analysis, and exposes 8 JSON-RPC 2.0 MCP tools over HTTP (:8131) and CLI stdio."
             }
           },
           {
@@ -508,7 +508,7 @@
   <header class="topbar">
     <div class="brand-pill">
       <span>✦</span>
-      <span>GHIDRAMCP v3.6.0 · LOOPBACK :8131 · 8 MCP TOOLS · FREE &amp; OPEN</span>
+      <span>GHIDRAMCP v3.7.0 · LOOPBACK :8131 · 8 MCP TOOLS · FREE &amp; OPEN</span>
     </div>
     <div class="topbar-actions">
       <button type="button" id="themeToggleBtn" class="btn" aria-label="Toggle Light and Dark Theme">
@@ -523,7 +523,7 @@
   <main class="container">
     <section class="card">
       <div class="tag-row">
-        <span class="badge badge-gold">v3.6.0 Local Bridge</span>
+        <span class="badge badge-gold">v3.7.0 Local Bridge</span>
         <span class="badge badge-cyan">ELF · PE · Mach-O · WASM</span>
         <span class="badge badge-emerald" id="engineStatusBadge">JSON-RPC 2.0 READY</span>
       </div>
@@ -619,6 +619,7 @@
         <div class="pane-header">
           <span class="pane-title" id="entropySummary">Sections &amp; Per-Section Shannon Entropy</span>
           <span id="entropyBadge" class="badge badge-cyan">H = 0.0000</span>
+          <button type="button" id="btnAuditReport" class="btn btn-cyan" title="Download the section audit as a Markdown report">Audit Report (.md)</button>
         </div>
         <div class="table-wrap">
           <table>
@@ -704,7 +705,7 @@
       <span class="sol-code">Solana: GG2eQbVh8ut1BK6j1A2tz7pSySdLpD38BgyEhGcxdXoK</span>
     </div>
     <div class="footer-sub">
-      GhidraMCP Binary Reverse Engineering Bridge v3.6.0 &bull; Loopback :8131 &bull; 100% Free &amp; Open Access
+      GhidraMCP Binary Reverse Engineering Bridge v3.7.0 &bull; Loopback :8131 &bull; 100% Free &amp; Open Access
     </div>
   </footer>
 
@@ -953,6 +954,24 @@
       });
       document.getElementById("runAnalyzeBtn").addEventListener("click", loadProgram);
       document.getElementById("refreshHexBtn").addEventListener("click", loadHex);
+      document.getElementById("btnAuditReport").addEventListener("click", async function () {
+        var prog = getSelectedTarget();
+        try {
+          var resp = await fetch("/api/report?program=" + encodeURIComponent(prog));
+          var data = await resp.json();
+          if (!resp.ok) throw new Error(data.error || ("HTTP " + resp.status));
+          var blob = new Blob([data.markdown], { type: "text/markdown;charset=utf-8" });
+          var a = document.createElement("a");
+          a.href = URL.createObjectURL(blob);
+          a.download = "ghidra-inspection-report.md";
+          document.body.appendChild(a);
+          a.click();
+          a.remove();
+          setTimeout(function () { URL.revokeObjectURL(a.href); }, 3000);
+        } catch (e) {
+          document.getElementById("entropySummary").textContent = "Report unavailable: " + e.message;
+        }
+      });
       document.getElementById("annotateBtn").addEventListener("click", function () { mcpCall("annotate_variable"); });
       document.getElementById("copyCodeBtn").addEventListener("click", function () {
         if (!currentDecomp || !currentDecomp.pseudocode) return;

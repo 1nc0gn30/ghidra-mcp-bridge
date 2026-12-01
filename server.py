@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""GhidraMCP Binary Reverse Engineering Loopback Daemon (v3.6.0).
+"""GhidraMCP Binary Reverse Engineering Loopback Daemon (v3.7.0).
 
 Hardened loopback HTTP/JSON-RPC 2.0 server:
 - Strict loopback Host validation (403 Forbidden on non-loopback Host)
@@ -39,6 +39,7 @@ from analyzer import (
     MCP_TOOLS,
     PROGRAMS_DB,
     VERSION,
+    export_inspection_markdown,
     handle_mcp_request,
 )
 
@@ -252,6 +253,20 @@ class GhidraMcpHandler(SimpleHTTPRequestHandler):
             try:
                 res = ANALYZER.inspect_sections_and_entropy(prog_id)
                 self.send_json(200, res, head_only=head_only)
+            except PermissionError as e:
+                self.send_json(403, {"error": str(e)}, head_only=head_only)
+            except ValueError as e:
+                self.send_json(400, {"error": str(e)}, head_only=head_only)
+            except FileNotFoundError as e:
+                self.send_json(404, {"error": str(e)}, head_only=head_only)
+            return True
+
+        if path == "/api/report":
+            prog_id = query.get("program", ["zoth-vault-daemon"])[0]
+            try:
+                res = ANALYZER.inspect_sections_and_entropy(prog_id)
+                markdown = export_inspection_markdown(res)
+                self.send_json(200, {"markdown": markdown, "program": res.get("program"), "sections_count": res.get("sections_count")}, head_only=head_only)
             except PermissionError as e:
                 self.send_json(403, {"error": str(e)}, head_only=head_only)
             except ValueError as e:

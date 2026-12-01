@@ -1,4 +1,4 @@
-"""Comprehensive automated security, binary parser, MCP, CLI & TUI tests for GhidraMCP Bridge v3.6.0."""
+"""Comprehensive automated security, binary parser, MCP, CLI & TUI tests for GhidraMCP Bridge v3.7.0."""
 
 import http.client
 import json
@@ -81,7 +81,7 @@ def test_health_and_security_headers(live_server):
     assert status == 200
     assert data["status"] == "healthy"
     assert data["service"] == "ghidra-mcp-bridge"
-    assert data["version"] == VERSION == "3.6.0"
+    assert data["version"] == VERSION == "3.7.0"
     assert data["port"] == live_server["port"]
     assert "Zero Paywalls" in data["access"]
     assert data["engines"]["readelf"] == "READY"
@@ -228,7 +228,7 @@ def test_mcp_protocol_compliance(live_server):
     assert data["result"]["protocolVersion"] == "2024-11-05"
     assert "tools" in data["result"]["capabilities"]
     assert data["result"]["serverInfo"]["name"] == "ghidra-mcp-bridge"
-    assert data["result"]["serverInfo"]["version"] == "3.6.0"
+    assert data["result"]["serverInfo"]["version"] == "3.7.0"
 
     # notification -> 204 zero body
     status_n, _, data_n = _post_json(
@@ -428,7 +428,7 @@ def test_cli_mcp_stdio_and_tui_no_home_leaks():
     assert p_cli.returncode == 0
     assert home_dir not in p_cli.stdout
     cli_data = json.loads(p_cli.stdout)
-    assert cli_data["version"] == "3.6.0"
+    assert cli_data["version"] == "3.7.0"
     assert cli_data["mcp_tools_count"] == 8
 
     # CLI --ui
@@ -457,6 +457,62 @@ def test_cli_mcp_stdio_and_tui_no_home_leaks():
     assert "LUFS" not in p_tui.stdout
     assert "canvasui" not in p_tui.stdout
     tui_data = json.loads(p_tui.stdout)
-    assert tui_data["version"] == "3.6.0"
+    assert tui_data["version"] == "3.7.0"
     assert tui_data["mcp_tools_count"] == 8
     assert "Neal Frazier Tech" in tui_data["attribution"]
+
+
+def test_export_inspection_markdown_complete_and_safe():
+    from analyzer import BinaryAnalyzer, export_inspection_markdown
+
+    analyzer = BinaryAnalyzer()
+    data = analyzer.inspect_sections_and_entropy("zoth-vault-daemon")
+    md = export_inspection_markdown(data)
+    assert md.startswith("# Binary Inspection Report\n")
+    assert "| Section | Vaddr | Offset | Size | Flags | Entropy | Status | Packed |" in md
+    assert "zero egress." in md
+    assert md.endswith("\n")
+    assert len([l for l in md.split("\n") if l.startswith("|")]) >= data["sections_count"] + 2
+
+
+def test_export_inspection_markdown_neutralizes_table_breaks():
+    from analyzer import export_inspection_markdown
+
+    audit = {
+        "name": "evil|name",
+        "program": "x",
+        "format": "ELF64",
+        "arch": "x86_64",
+        "entry_point": "main",
+        "size_bytes": 100,
+        "overall_entropy": 5.0,
+        "overall_status": "OK",
+        "packed_sections": 0,
+        "sections_count": 1,
+        "sections": [{"name": "Bad|Pipe\nBreak", "vaddr": "0x1", "offset": "0", "size": 8, "flags": "R", "entropy": 1.5, "status": "OK\nInjected", "packed": False}],
+    }
+    md = export_inspection_markdown(audit)
+    rows = [l for l in md.split("\n") if l.startswith("|")]
+    assert len(rows) >= 3
+    for row in rows:
+        assert row.count("|") == 9, f"broken row: {row}"
+    assert "Bad|Pipe" not in md
+
+
+def test_export_inspection_markdown_rejects_invalid_input():
+    from analyzer import export_inspection_markdown
+
+    for bad in (None, 42, "x", {}, {"sections": "nope"}, {"name": "x"}):
+        with pytest.raises(ValueError):
+            export_inspection_markdown(bad)
+
+
+def test_api_report_markdown_endpoint(live_server):
+    status, _, data = _get_json(live_server, "/api/report?program=zoth-vault-daemon")
+    assert status == 200
+    assert data["markdown"].startswith("# Binary Inspection Report\n")
+    assert "| Section |" in data["markdown"]
+    assert data["sections_count"] >= 1
+
+    status2, _, err = _get_json(live_server, "/api/report?program=/definitely/not/here")
+    assert status2 in (400, 404)

@@ -1,10 +1,10 @@
 <div align="center">
-  <img src="assets/hero-banner.svg" alt="GhidraMCP Binary Reverse Engineering Bridge v3.6.0 Banner" width="100%" />
+  <img src="assets/hero-banner.svg" alt="GhidraMCP Binary Reverse Engineering Bridge v3.7.0 Banner" width="100%" />
 </div>
 
 <br />
 
-# GhidraMCP Binary Reverse Engineering Bridge (`ghidra-mcp-bridge` v3.6.0)
+# GhidraMCP Binary Reverse Engineering Bridge (`ghidra-mcp-bridge` v3.7.0)
 
 Local-first Model Context Protocol (`MCP 2024-11-05`) binary reverse engineering bridge, pure-Python ELF/PE/Mach-O/WASM header & Shannon entropy parser, and dual-theme loopback workstation (`127.0.0.1:8131`). Inspired by [LaurieWired/GhidraMCP](https://github.com/LaurieWired/GhidraMCP) and maintained for Zoth Studio v2 and ZothOS by **Neal Frazier Tech (`@1nc0gn30`) • NullAI Platform**.
 
@@ -14,7 +14,7 @@ Local-first Model Context Protocol (`MCP 2024-11-05`) binary reverse engineering
 
 | Property | Specification |
 | :--- | :--- |
-| **Tool ID & Version** | `ghidra-mcp-bridge` · `v3.6.0` |
+| **Tool ID & Version** | `ghidra-mcp-bridge` · `v3.7.0` |
 | **Category** | `Security & Enclave` |
 | **Loopback Daemon** | `http://127.0.0.1:8131` (on-demand `ThreadingHTTPServer`, zero third-party Python dependencies) |
 | **Studio Route** | `http://127.0.0.1:3000/tools/ghidra-mcp-bridge` |

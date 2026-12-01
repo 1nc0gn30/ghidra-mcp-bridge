@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""GhidraMCP Binary Reverse Engineering Telemetry TUI (v3.6.0).
+"""GhidraMCP Binary Reverse Engineering Telemetry TUI (v3.7.0).
 
 Inspects live loopback :8131 bridge status, host reverse-engineering toolchains
 (Ghidra Headless, Radare2, GNU Binutils, Agent Capsule Jail), and real binary
@@ -19,7 +19,7 @@ from pathlib import Path
 
 TOOL_ID = "ghidra-mcp-bridge"
 TOOL_NAME = "GhidraMCP Binary Reverse Engineering Bridge"
-TOOL_VERSION = "3.6.0"
+TOOL_VERSION = "3.7.0"
 LOCAL_URL = "http://127.0.0.1:8131"
 
 _SELF_ROOT = Path(__file__).resolve().parent.parent

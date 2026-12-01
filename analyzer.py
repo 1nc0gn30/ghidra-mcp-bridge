@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""GhidraMCP Binary Reverse Engineering & Decompilation Engine (v3.6.0).
+"""GhidraMCP Binary Reverse Engineering & Decompilation Engine (v3.7.0).
 
 Integrates host reverse engineering toolchains with pure-Python binary parsers:
 - Pure-Python ELF32/ELF64, PE32/PE32+, Mach-O 32/64, and WASM header & section-table parsers
@@ -27,7 +27,7 @@ from collections import Counter
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
 
-VERSION = "3.6.0"
+VERSION = "3.7.0"
 MCP_PROTOCOL_VERSION = "2024-11-05"
 
 # Strict allowlist for function names, symbol identifiers, and hex addresses
@@ -445,6 +445,52 @@ def format_hex_dump(data: bytes, base_offset: int = 0) -> List[Dict[str, str]]:
             "line": f"{addr}  {hex_col:<48}  |{ascii_col}|",
         })
     return rows
+
+
+def _md_cell(value: Any) -> str:
+    return (
+        str(value if value is not None else "")
+        .replace("\\", "\\\\")
+        .replace("|", "/")
+        .replace("\r\n", " ")
+        .replace("\n", " ")
+        .strip()[:160]
+    )
+
+
+def export_inspection_markdown(inspection: Dict[str, Any]) -> str:
+    """Render a sections-and-entropy inspection as a paste-ready Markdown report."""
+    if not isinstance(inspection, dict):
+        raise ValueError("export_inspection_markdown requires an inspection mapping")
+    sections = inspection.get("sections")
+    if not isinstance(sections, list):
+        raise ValueError("export_inspection_markdown requires a sections list")
+    lines = [
+        "# Binary Inspection Report",
+        "",
+        f"**Program: {_md_cell(inspection.get('name') or inspection.get('program', 'n/a'))} · "
+        f"Format: {_md_cell(inspection.get('format', 'n/a'))} · Arch: {_md_cell(inspection.get('arch', 'n/a'))} · "
+        f"Entry: {_md_cell(inspection.get('entry_point', 'n/a'))} · Size: {_md_cell(inspection.get('size_bytes', 'n/a'))} bytes**",
+        "",
+        f"Overall entropy: {inspection.get('overall_entropy', 'n/a')} bits/B "
+        f"({_md_cell(inspection.get('overall_status', ''))}) · "
+        f"Packed sections: {inspection.get('packed_sections', 0)} of {inspection.get('sections_count', len(sections))}",
+        "",
+        "| Section | Vaddr | Offset | Size | Flags | Entropy | Status | Packed |",
+        "| --- | --- | --- | --- | --- | --- | --- | --- |",
+    ]
+    for s in sections:
+        if not isinstance(s, dict):
+            continue
+        lines.append(
+            f"| {_md_cell(s.get('name', '—'))} | {_md_cell(s.get('vaddr', '—'))} | {_md_cell(s.get('offset', '—'))} "
+            f"| {_md_cell(s.get('size', 'n/a'))} | {_md_cell(s.get('flags', '—'))} | {_md_cell(s.get('entropy', 'n/a'))} "
+            f"| {_md_cell(s.get('status', '—'))} | {'yes' if s.get('packed') else 'no'} |"
+        )
+    lines.append("")
+    lines.append("Generated locally by Ghidra MCP Bridge — zero egress.")
+    lines.append("")
+    return "\n".join(lines)
 
 
 # Demo binary database for offline testing & sandboxed demos
