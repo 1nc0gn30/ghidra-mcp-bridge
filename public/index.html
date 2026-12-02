@@ -571,6 +571,7 @@
         <button type="button" class="tab-btn" role="tab" aria-selected="false" data-tab="hex-panel">Hex Dump</button>
         <button type="button" class="tab-btn" role="tab" aria-selected="false" data-tab="strings-panel">Strings &amp; Xrefs</button>
         <button type="button" class="tab-btn" role="tab" aria-selected="false" data-tab="mcp-panel">8 MCP Tools</button>
+        <button type="button" class="tab-btn" id="btn-copy-view" title="Copy shareable view link" style="border-style:dashed">⧉ Copy View Link</button>
       </div>
 
       <!-- TAB 1: Disassembly & Decompile -->
@@ -709,6 +710,7 @@
     </div>
   </footer>
 
+  <script src="ghidra_share.js"></script>
   <script>
     (function () {
       var currentDecomp = null;
@@ -729,8 +731,8 @@
         setTheme(cur === "dark" ? "light" : "dark");
       });
 
-      // Tabs
-      var tabBtns = document.querySelectorAll(".tab-btn");
+      // Tabs (the copy-view chip shares the row but is not a tab)
+      var tabBtns = document.querySelectorAll(".tab-btn:not(#btn-copy-view)");
       tabBtns.forEach(function (btn) {
         btn.addEventListener("click", function () {
           tabBtns.forEach(function (b) { b.setAttribute("aria-selected", "false"); });
@@ -990,6 +992,55 @@
           document.getElementById("engineStatusBadge").textContent = "v" + d.version + " · PORT :" + d.port;
         }
       }).catch(function () {});
+
+      // Shareable view links (?tab=). Prefill only — pure client-side view state.
+      function currentGhidraTab() {
+        var el = document.querySelector('.tab-btn[aria-selected="true"][data-tab]');
+        return el ? el.getAttribute('data-tab') : 'disasm-panel';
+      }
+      function buildGhidraLink() {
+        var q = (typeof GhidraShare !== 'undefined') ? GhidraShare.buildGhidraQuery(currentGhidraTab()) : '';
+        return window.location.origin + window.location.pathname + q;
+      }
+      function applyGhidraViewFromURL() {
+        if (window.__ghidraViewConsumed || typeof GhidraShare === 'undefined') return;
+        window.__ghidraViewConsumed = true;
+        var v = GhidraShare.parseGhidraView(window.location.search || '');
+        if (!v || !v.tab) return;
+        var btn = document.querySelector('.tab-btn[data-tab="' + v.tab + '"]');
+        if (btn) btn.click();
+      }
+      function fallbackCopyGhidraLink(link, done) {
+        try {
+          var ta = document.createElement('textarea');
+          ta.value = link;
+          ta.setAttribute('readonly', '');
+          ta.style.position = 'fixed';
+          ta.style.left = '-9999px';
+          document.body.appendChild(ta);
+          ta.select();
+          document.execCommand('copy');
+          document.body.removeChild(ta);
+        } catch (e) { /* clipboard unavailable; link still built */ }
+        if (done) done();
+      }
+      var btnCopyView = document.getElementById('btn-copy-view');
+      if (btnCopyView) {
+        btnCopyView.addEventListener('click', function () {
+          var link = buildGhidraLink();
+          var done = function () {
+            var orig = btnCopyView.textContent;
+            btnCopyView.textContent = '✓ View link copied';
+            setTimeout(function () { btnCopyView.textContent = orig; }, 1600);
+          };
+          if (navigator.clipboard && navigator.clipboard.writeText) {
+            navigator.clipboard.writeText(link).then(done, function () { fallbackCopyGhidraLink(link, done); });
+          } else {
+            fallbackCopyGhidraLink(link, done);
+          }
+        });
+      }
+      try { applyGhidraViewFromURL(); } catch (e) { /* default Disasm tab already shown */ }
 
       loadProgram();
     })();
